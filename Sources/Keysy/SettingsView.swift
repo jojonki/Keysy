@@ -418,6 +418,139 @@ struct WindowCommandsView: View {
     }
 }
 
+struct AudioOutputView: View {
+    @ObservedObject var manager = AudioOutputManager.shared
+    @ObservedObject var store = AudioShortcutStore.shared
+
+    var body: some View {
+        let dups = store.duplicateTriggers
+        let connectedUIDs = Set(manager.devices.map(\.uid))
+        let disconnected = store.disconnectedBindings(connectedUIDs: connectedUIDs)
+
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                TabHeader(title: "Audio Output",
+                          summary: "Press a shortcut to switch your sound output device. Nothing is assigned until you set it.",
+                          scope: .keysy)
+                AccessibilityBanner()
+            }
+            .padding([.horizontal, .top], 16)
+            Form {
+                Section("Quick Switch") {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Next Output Device")
+                            Text("Cycle through connected output devices")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if let k = store.cycleNextShortcut, dups.contains(k) {
+                            duplicateWarning
+                        }
+                        KeyRecorderField(id: "audio-cycle-next", combo: store.cycleNextShortcut, placeholder: "Not set") {
+                            store.setCycleNext($0)
+                        }
+                        clearButton(enabled: store.cycleNextShortcut != nil) {
+                            RecordingCenter.shared.end()
+                            store.setCycleNext(nil)
+                        }
+                    }
+                }
+
+                Section("Output Devices") {
+                    if manager.devices.isEmpty {
+                        Text("No audio output devices found.").foregroundStyle(.secondary)
+                    } else {
+                        ForEach(manager.devices) { device in
+                            let isActive = manager.currentUID == device.uid
+                            let combo = store.shortcut(forDeviceUID: device.uid)
+                            HStack(spacing: 10) {
+                                Button {
+                                    manager.setDefaultOutput(device, showHUD: false)
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: device.symbol)
+                                            .foregroundStyle(isActive ? Color.accentColor : .secondary)
+                                            .frame(width: 18)
+                                        Text(device.name)
+                                            .lineLimit(1)
+                                        if isActive {
+                                            Text("Active")
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(Color.accentColor)
+                                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                                        }
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help("Click to switch to \(device.name)")
+                                Spacer()
+                                if let combo, dups.contains(combo) {
+                                    duplicateWarning
+                                }
+                                KeyRecorderField(id: "audio-dev-\(device.uid)", combo: combo, placeholder: "Not set") {
+                                    store.set($0, forDeviceUID: device.uid, name: device.name)
+                                }
+                                clearButton(enabled: combo != nil) {
+                                    RecordingCenter.shared.end()
+                                    store.set(nil, forDeviceUID: device.uid, name: device.name)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if !disconnected.isEmpty {
+                    Section("Disconnected Devices") {
+                        ForEach(disconnected) { binding in
+                            HStack(spacing: 10) {
+                                Image(systemName: "speaker.slash")
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 18)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(binding.name).foregroundStyle(.secondary)
+                                    Text("Not connected").font(.caption).foregroundStyle(.tertiary)
+                                }
+                                Spacer()
+                                if dups.contains(binding.shortcut) {
+                                    duplicateWarning
+                                }
+                                KeyRecorderField(id: "audio-dev-\(binding.uid)", combo: binding.shortcut, placeholder: "Not set") {
+                                    store.set($0, forDeviceUID: binding.uid, name: binding.name)
+                                }
+                                clearButton(enabled: true) {
+                                    RecordingCenter.shared.end()
+                                    store.set(nil, forDeviceUID: binding.uid, name: binding.name)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+        }
+        .onAppear { manager.refresh() }
+    }
+
+    private var duplicateWarning: some View {
+        Image(systemName: "exclamationmark.triangle.fill")
+            .foregroundStyle(.orange)
+            .help("Another audio action uses the same shortcut; only the first one is used.")
+    }
+
+    private func clearButton(enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "xmark.circle")
+        }
+        .buttonStyle(.borderless)
+        .help("Remove this shortcut")
+        .opacity(enabled ? 1 : 0)
+        .disabled(!enabled)
+    }
+}
+
 struct SystemShortcutsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -450,7 +583,7 @@ struct TransferView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Export Settings…")
-                            Text("Custom Shortcuts, Window Layouts, and the macOS Features you changed.")
+                            Text("Custom Shortcuts, Window Layouts, Audio Output, and the macOS Features you changed.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -507,12 +640,13 @@ struct GeneralView: View {
 }
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case otherShortcuts, windowLayouts, macOSFeatures, startup, transfer
+    case otherShortcuts, windowLayouts, audioOutput, macOSFeatures, startup, transfer
     var id: String { rawValue }
     var title: String {
         switch self {
         case .otherShortcuts: return "Custom Shortcuts"
         case .windowLayouts: return "Window Layouts"
+        case .audioOutput: return "Audio Output"
         case .macOSFeatures: return "macOS Features"
         case .startup: return "Startup & Updates"
         case .transfer: return "Import & Export"
@@ -522,12 +656,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch self {
         case .otherShortcuts: return "keyboard"
         case .windowLayouts: return "macwindow"
+        case .audioOutput: return "speaker.wave.2"
         case .macOSFeatures: return "apple.logo"
         case .startup: return "gearshape"
         case .transfer: return "arrow.up.arrow.down.circle"
         }
     }
-    static let shortcutPages: [SettingsPage] = [.otherShortcuts, .windowLayouts, .macOSFeatures]
+    static let shortcutPages: [SettingsPage] = [.otherShortcuts, .windowLayouts, .audioOutput, .macOSFeatures]
 }
 
 struct SidebarHeader: View {
@@ -562,7 +697,7 @@ struct SettingsView: View {
                     Divider()
                     Toggle("Pause Keysy", isOn: Binding(get: { !rules.enabled }, set: { rules.enabled = !$0 }))
                         .toggleStyle(.switch).controlSize(.small)
-                        .help("Stops Custom Shortcuts and Window Layouts. macOS Features keep working (they live in macOS).")
+                        .help("Stops Custom Shortcuts, Window Layouts, and Audio Output. macOS Features keep working (they live in macOS).")
                         .padding(.horizontal, 12).padding(.bottom, 10).padding(.top, 4)
                 }
             }
@@ -572,6 +707,7 @@ struct SettingsView: View {
                 switch SettingsPage(rawValue: page) ?? .otherShortcuts {
                 case .otherShortcuts: RemapsView()
                 case .windowLayouts: WindowCommandsView()
+                case .audioOutput: AudioOutputView()
                 case .macOSFeatures: SystemShortcutsView()
                 case .startup: GeneralView()
                 case .transfer: TransferView()

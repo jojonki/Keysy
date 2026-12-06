@@ -22,6 +22,7 @@ final class Remapper {
     private var tap: CFMachPort?
     private var table: [KeyCombo: KeyCombo] = [:]
     private var windowTable: [KeyCombo: WindowCommand] = [:]
+    private var audioTable: [KeyCombo: AudioCommand] = [:]
     /// Physical key code currently held → what we emitted for it (so key-up mirrors key-down).
     private var held: [Int: KeyCombo] = [:]
     private var retryTimer: Timer?
@@ -43,6 +44,7 @@ final class Remapper {
         let store = RuleStore.shared
         table = store.enabled ? store.table : [:]
         windowTable = store.enabled ? WindowShortcutStore.shared.table : [:]
+        audioTable = store.enabled ? AudioShortcutStore.shared.table : [:]
     }
 
     private func installTap() {
@@ -95,6 +97,10 @@ final class Remapper {
         if let cmd = windowTable[combo] {
             if !isRepeat { DispatchQueue.main.async { cmd.perform() } }
             return nil   // swallow (key-up of a plain key without a held entry passes, which is harmless)
+        }
+        if let cmd = audioTable[combo] {
+            if !isRepeat { DispatchQueue.main.async { cmd.perform() } }
+            return nil
         }
         guard let target = table[combo] ?? (isRepeat ? held[code] : nil) else {
             return Unmanaged.passUnretained(event)

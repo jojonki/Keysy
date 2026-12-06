@@ -31,7 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let after = KeysyBackup.current()
             print("round-trip macOS equal:", before.macOSFeatures == after.macOSFeatures,
                   "rules equal:", before.customShortcuts == after.customShortcuts,
-                  "windows equal:", before.windowLayouts == after.windowLayouts)
+                  "windows equal:", before.windowLayouts == after.windowLayouts,
+                  "audio equal:", before.audioOutput == after.audioOutput)
             exit(0)
         }
         #endif
@@ -85,9 +86,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(shortcutsHeader)
         let custom = store.rules.filter { $0.enabled && $0.isComplete }.count
         let windows = WindowShortcutStore.shared.shortcuts.count
+        let audio = AudioShortcutStore.shared.activeCount
         let mac = SystemShortcutStore.shared.exportSettings().count
         add(menu, "Custom Shortcuts: \(custom) in use", #selector(openPage(_:)), page: .otherShortcuts)
         add(menu, "Window Layouts: \(windows) in use", #selector(openPage(_:)), page: .windowLayouts)
+        add(menu, "Audio Output: \(audio) in use", #selector(openPage(_:)), page: .audioOutput)
         add(menu, "macOS Features: \(mac) changed from default", #selector(openPage(_:)), page: .macOSFeatures)
         menu.addItem(.separator())
         add(menu, "Settings…", #selector(openSettings))

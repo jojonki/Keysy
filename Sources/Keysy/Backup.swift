@@ -31,12 +31,14 @@ struct KeysyBackup: Codable {
     var appVersion = Updater.currentVersion
     var customShortcuts: [Rule]
     var windowLayouts: [String: KeyCombo]
+    var audioOutput: AudioBackup?
     /// Only macOS features you changed; anything missing is the macOS default.
     var macOSFeatures: [String: FeatureSetting]
 
     static func current() -> KeysyBackup {
         KeysyBackup(customShortcuts: RuleStore.shared.rules,
                     windowLayouts: Dictionary(uniqueKeysWithValues: WindowShortcutStore.shared.shortcuts.map { ($0.key.rawValue, $0.value) }),
+                    audioOutput: AudioShortcutStore.shared.exportSettings(),
                     macOSFeatures: SystemShortcutStore.shared.exportSettings())
     }
 
@@ -46,11 +48,13 @@ struct KeysyBackup: Codable {
         var w: [WindowCommand: KeyCombo] = [:]
         for (k, v) in windowLayouts { if let c = WindowCommand(rawValue: k) { w[c] = v } }
         WindowShortcutStore.shared.replaceAll(w)
+        if let audioOutput { AudioShortcutStore.shared.replaceAll(audioOutput) }
         SystemShortcutStore.shared.importSettings(macOSFeatures)
     }
 
     var summary: String {
-        "\(customShortcuts.count) custom shortcuts, \(windowLayouts.count) window layouts, \(macOSFeatures.count) changed macOS features"
+        let audioCount = audioOutput?.count ?? 0
+        return "\(customShortcuts.count) custom shortcuts, \(windowLayouts.count) window layouts, \(audioCount) audio output shortcuts, \(macOSFeatures.count) changed macOS features"
     }
 }
 
@@ -90,7 +94,7 @@ enum BackupIO {
         }
         let a = NSAlert()
         a.messageText = "Replace your current settings?"
-        a.informativeText = "This file has \(backup.summary). Your current Custom Shortcuts, Window Layouts and macOS Features will be replaced with it."
+        a.informativeText = "This file has \(backup.summary). Your current Custom Shortcuts, Window Layouts, Audio Output and macOS Features will be replaced with it."
         a.addButton(withTitle: "Replace")
         a.addButton(withTitle: "Cancel")
         guard a.runModal() == .alertFirstButtonReturn else { return }

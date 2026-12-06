@@ -4,7 +4,7 @@
 
 <h1 align="center">Keysy</h1>
 
-<p align="center">A tiny macOS menu bar app: remap keys, move windows with global shortcuts, and change macOS's own shortcuts (screenshots, input sources).</p>
+<p align="center">A tiny macOS menu bar app: remap keys, move windows, switch audio output devices with global shortcuts, and change macOS's own shortcuts (screenshots, input sources).</p>
 
 <p align="center">
   <a href="https://github.com/jojonki/Keysy/releases/latest"><img src="https://img.shields.io/github/v/release/jojonki/Keysy" alt="Latest release"></a>
@@ -50,6 +50,14 @@ Keysy moves the window itself through the Accessibility API.
 > **Replacing Snappy:** set Left Half → ⌃⌘←, Right Half → ⌃⌘→, Fill Screen → ⌃⌘↑, then quit
 > [Snappy](https://github.com/jojonki/Snappy).
 
+### Shortcuts ▸ Audio Output
+
+Global shortcuts to switch macOS's sound output device (speakers, headphones, external displays, USB DACs…) — nothing is assigned until you set it:
+
+- **Next Output Device** — cycle through currently connected output devices with one shortcut
+- **Per-device shortcuts** — assign a shortcut directly to any output device; disconnected devices keep their shortcuts until you remove them
+- Shows a brief on-screen HUD confirming the device you switched to
+
 ### Shortcuts ▸ macOS Features
 Change macOS's own system-wide shortcuts — only the ones you pick:
 
@@ -63,7 +71,7 @@ Keyboard Shortcuts uses), so they work even when Keysy isn't running. Each row s
 official shortcut with a **Default / Custom / Off** badge; ↩︎ resets that row to the official one.
 
 ### Keysy ▸ Import & Export
-Export all your settings (Custom Shortcuts, Window Layouts, and the macOS Features you changed) to a
+Export all your settings (Custom Shortcuts, Window Layouts, Audio Output, and the macOS Features you changed) to a
 JSON file and import it on another Mac. Importing replaces the current settings after asking.
 
 ### Also
@@ -75,7 +83,7 @@ JSON file and import it on another Mac. Importing replaces the current settings 
 
 Download `Keysy.dmg` from [Releases](https://github.com/jojonki/Keysy/releases), drag Keysy to Applications,
 then grant **Accessibility** permission when prompted
-(System Settings → Privacy & Security → Accessibility). Custom Shortcuts and Window Layouts need it;
+(System Settings → Privacy & Security → Accessibility). Custom Shortcuts, Window Layouts, and Audio Output need it;
 macOS Features don't.
 
 ## Build
